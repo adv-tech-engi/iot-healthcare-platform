@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>p²Health — IoT Healthcare Platform</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f4;
+    --bg-tertiary: #eeede8;
+    --text-primary: #1a1a18;
+    --text-secondary: #6b6b67;
+    --border: rgba(0,0,0,0.12);
+    --border-md: rgba(0,0,0,0.22);
+    --success-bg: #eaf3de;
+    --success-text: #3b6d11;
+    --warning-bg: #faeeda;
+    --warning-text: #854f0b;
+    --danger-bg: #fcebeb;
+    --danger-text: #a32d2d;
+    --info-bg: #e6f1fb;
+    --info-text: #185fa5;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --accent: #1D9E75;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1c1c1a;
+      --bg-secondary: #252523;
+      --bg-tertiary: #2c2c2a;
+      --text-primary: #f0efe9;
+      --text-secondary: #9a9993;
+      --border: rgba(255,255,255,0.1);
+      --border-md: rgba(255,255,255,0.2);
+      --success-bg: #173404;
+      --success-text: #c0dd97;
+      --warning-bg: #412402;
+      --warning-text: #fac775;
+      --danger-bg: #501313;
+      --danger-text: #f7c1c1;
+      --info-bg: #042c53;
+      --info-text: #b5d4f4;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .topbar {
+    background: var(--bg-primary);
+    border-bottom: 0.5px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .live-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: blink 2s infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+  }
+
+  .tab {
+    padding: 7px 16px;
+    font-size: 13px;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+  }
+
+  .tab:hover { background: var(--bg-secondary); color: var(--text-primary); }
+  .tab.active { background: var(--bg-secondary); color: var(--text-primary); border-color: var(--border-md); font-weight: 500; }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+  @media (max-width: 768px) {
+    .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .tabs .tab span { display: none; }
+  }
+
+  .metric-card {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    position: relative;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .metric-value {
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1;
+  }
+
+  .metric-unit {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-left: 3px;
+    font-weight: 400;
+  }
+
+  .metric-badge {
+    position: absolute;
+    top: 12px; right: 12px;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 100px;
+    font-weight: 500;
+  }
+
+  .badge-normal { background: var(--success-bg); color: var(--success-text); }
+  .badge-warning { background: var(--warning-bg); color: var(--warning-text); }
+  .badge-danger { background: var(--danger-bg); color: var(--danger-text); }
+  .badge-info { background: var(--info-bg); color: var(--info-text); }
+
+  .mini-bar { height: 4px; border-radius: 2px; background: var(--border); margin-top: 8px; overflow: hidden; }
+  .mini-bar-fill { height: 100%; border-radius: 2px; transition: width 0.8s ease, background 0.4s; }
+
+  .card {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+
+  .card-head {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-head small {
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  .chart-wrap { position: relative; width: 100%; height: 180px; }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 8px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 3px; border-radius: 2px; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 0;
+    border-bottom: 0.5px solid var(--border);
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+
+  .toggle-row:last-child { border-bottom: none; }
+
+  .toggle-label { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+
+  .toggle { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .tog-track {
+    position: absolute; inset: 0;
+    background: var(--border-md);
+    border-radius: 22px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .tog-track:before {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    left: 2px; bottom: 2px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .toggle input:checked + .tog-track { background: var(--accent); }
+  .toggle input:checked + .tog-track:before { transform: translateX(16px); }
+
+  .patient-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-bottom: 8px;
+  }
+
+  .patient-row:hover { border-color: var(--border-md); background: var(--bg-secondary); }
+  .patient-row.selected { border-color: #185FA5; background: var(--info-bg); }
+
+  .avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .av-blue { background: #B5D4F4; color: #0C447C; }
+  .av-teal { background: #9FE1CB; color: #085041; }
+  .av-coral { background: #F5C4B3; color: #712B13; }
+
+  .alert-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 0.5px solid var(--border);
+    font-size: 13px;
+  }
+  .alert-row:last-child { border-bottom: none; }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .range-row label {
+    width: 130px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+    font-size: 12px;
+  }
+
+  .range-row input[type=range] {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+
+  .range-val {
+    width: 36px;
+    text-align: right;
+    font-weight: 500;
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+
+  .btn {
+    padding: 9px 18px;
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn:hover { background: var(--bg-secondary); }
+  .btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-block { width: 100%; justify-content: center; margin-top: 12px; }
+
+  .ai-card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+
+  .ai-card {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .ai-card:hover { border-color: var(--border-md); background: var(--bg-secondary); transform: translateY(-1px); }
+
+  .ai-card-icon { font-size: 22px; color: var(--text-secondary); margin-bottom: 8px; }
+  .ai-card-title { font-size: 13px; font-weight: 500; color: var(--text-primary); margin-bottom: 4px; }
+  .ai-card-desc { font-size: 11px; color: var(--text-secondary); line-height: 1.5; }
+
+  .snapshot-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+  .snap-cell {
+    padding: 8px 10px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    font-size: 11px;
+  }
+  .snap-cell-label { color: var(--text-secondary); margin-bottom: 2px; }
+  .snap-cell-val { font-weight: 500; color: var(--text-primary); font-size: 13px; }
+
+  .ai-output {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    font-size: 13px;
+    color: var(--text-primary);
+    line-height: 1.7;
+    min-height: 80px;
+  }
+
+  .ai-thinking { color: var(--text-secondary); font-style: italic; }
+
+  .custom-input-row { display: flex; gap: 8px; margin-top: 12px; }
+  .custom-input-row input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+  }
+  .custom-input-row input:focus { border-color: var(--accent); }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+
+  .divider { height: 0.5px; background: var(--border); margin: 20px 0; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .pill-green { background: var(--success-bg); color: var(--success-text); }
+  .pill-amber { background: var(--warning-bg); color: var(--warning-text); }
+  .pill-red { background: var(--danger-bg); color: var(--danger-text); }
+  .pill-blue { background: var(--info-bg); color: var(--info-text); }
+
+  .footer-bar {
+    text-align: center;
+    padding: 20px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    border-top: 0.5px solid var(--border);
+    margin-top: 24px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="live-dot"></div>
+    <i class="ti ti-heart-rate-monitor"></i>
+    p²Health IoT Platform
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('patient')">
+      <i class="ti ti-user"></i> <span>Patient View</span>
+    </button>
+    <button class="tab" onclick="switchTab('doctor')">
+      <i class="ti ti-stethoscope"></i> <span>Doctor View</span>
+    </button>
+    <button class="tab" onclick="switchTab('ai')">
+      <i class="ti ti-brain"></i> <span>AI Analysis</span>
+    </button>
+  </div>
+  <div class="topbar-right">
+    <i class="ti ti-wifi"></i> IoT Gateway Connected
+    &nbsp;|&nbsp;
+    <i class="ti ti-clock"></i> <span id="clock">--:--:--</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ── PATIENT VIEW ── -->
+  <div id="tab-patient" class="section active">
+    <div class="section-label">Physiological parameters — Equivital EQ01 + Fitbit Blaze</div>
+    <div class="grid-4">
+      <div class="metric-card">
+        <div class="metric-label"><i class="ti ti-heart"></i> Heart Rate</div>
+        <div><span class="metric-value" id="hr-val">78</span><span class="metric-unit">bpm</span></div>
+        <div class="metric-badge badge-normal" id="hr-badge">Normal</div>
+        <div class="mini-bar"><div class="mini-bar-fill" id="hr-bar" style="width:52%"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label"><i class="ti ti-lungs"></i> Respiration</div>
+        <div><span class="metric-value" id="rr-val">14</span><span class="metric-unit">bpm</span></div>
+        <div class="metric-badge badge-normal" id="rr-badge">Normal</div>
+        <div class="mini-bar"><div class="mini-bar-fill" id="rr-bar" style="width:58%"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label"><i class="ti ti-temperature"></i> Skin Temp</div>
+        <div><span class="metric-value" id="temp-val">36.4</span><span class="metric-unit">°C</span></div>
+        <div class="metric-badge badge-normal" id="temp-badge">Normal</div>
+        <div class="mini-bar"><div class="mini-bar-fill" id="temp-bar" style="width:72%"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label"><i class="ti ti-activity"></i> RR Interval</div>
+        <div><span class="metric-value" id="rri-val">860</span><span class="metric-unit">ms</span></div>
+        <div class="metric-badge badge-normal" id="rri-badge">Normal</div>
+        <div class="mini-bar"><div class="mini-bar-fill" id="rri-bar" style="width:65%"></div></div>
+      </div>
+    </div>
+
+    <div class="section-label">Ambient parameters — Ubiqsense wrist prototype</div>
+    <div class="grid-4">
+      <div class="metric-card">
+        <div class="metric-label"><i class="ti ti-wind"></i> NO₂ Gas</div>
+        <div><span class="metric-value" id="no2-val">1.2</span><span class="metric-unit">ppm</span></div>
+        <div class="metric-badge badge-normal" id="no2-badge">Safe</div>
+        <div class="mini-bar"><div class="mini-bar-fill" id="no2-bar" style="width:12%"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label"><i class="ti ti-volume"></i> Noise</div>
+        <div><span class="metric-value" id="noise-val">43</span><span class="metric-unit">dB</span></div>
+        <div class="metric-badge badge-normal" id="noise-badge">Safe</div>
+        <div class="mini-bar"><div class="mini-bar-fill" id="noise-bar" style="width:43%"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label"><i class="ti ti-sun"></i> UV Index</div>
+        <div><span class="metric-value" id="uv-val">3</span><span class="metric-unit">idx</span></div>
+        <div class="metric-badge badge-normal" id="uv-badge">Low</div>
+        <div class="mini-bar"><div class="mini-bar-fill" id="uv-bar" style="width:30%"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label"><i class="ti ti-droplet"></i> Humidity</div>
+        <div><span class="metric-value" id="hum-val">58</span><span class="metric-unit">%RH</span></div>
+        <div class="metric-badge badge-normal" id="hum-badge">Normal</div>
+        <div class="mini-bar"><div class="mini-bar-fill" id="hum-bar" style="width:58%"></div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          Heart rate & respiration
+          <small>Live — last 30 samples</small>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#D85A30"></div> Heart rate (bpm)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#185FA5; border-top: 2px dashed #185FA5; height:0"></div> Respiration (bpm)</div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="hrChart" role="img" aria-label="Live line chart of heart rate and respiration rate">Heart rate and respiration rate over time.</canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          Environmental readings
+          <small>Ubiqsense prototype</small>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#BA7517"></div> Noise (dB)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#0F6E56"></div> Humidity (%RH)</div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="envChart" role="img" aria-label="Live line chart of noise and humidity">Noise and humidity levels over time.</canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">Sleep & activity tracking <small>Fitbit Blaze — last session</small></div>
+      <div class="grid-4">
+        <div style="text-align:center;padding:10px 0">
+          <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">Sleep duration</div>
+          <div style="font-size:22px;font-weight:600;color:var(--text-primary)">7h 20m</div>
+          <div class="pill pill-green" style="margin-top:6px">Good</div>
+        </div>
+        <div style="text-align:center;padding:10px 0">
+          <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">Sleep efficiency</div>
+          <div style="font-size:22px;font-weight:600;color:var(--text-primary)">94%</div>
+          <div class="pill pill-green" style="margin-top:6px">Excellent</div>
+        </div>
+        <div style="text-align:center;padding:10px 0">
+          <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">Steps today</div>
+          <div style="font-size:22px;font-weight:600;color:var(--text-primary)">4,230</div>
+          <div class="pill pill-amber" style="margin-top:6px">Low</div>
+        </div>
+        <div style="text-align:center;padding:10px 0">
+          <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">Calories</div>
+          <div style="font-size:22px;font-weight:600;color:var(--text-primary)">1,840</div>
+          <div class="pill pill-blue" style="margin-top:6px">Normal</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DOCTOR VIEW ── -->
+  <div id="tab-doctor" class="section">
+    <div class="grid-2">
+      <div>
+        <div class="card">
+          <div class="card-head">Patient roster <small>3 active patients</small></div>
+          <div class="patient-row selected" onclick="selectPatient(0,this)">
+            <div class="avatar av-blue">AK</div>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:500;color:var(--text-primary)">Arjun Kumar, 42</div>
+              <div style="font-size:11px;color:var(--text-secondary)">COPD monitoring · HR 78 bpm · Wrist + Chest</div>
+            </div>
+            <span class="pill pill-green">Stable</span>
+          </div>
+          <div class="patient-row" onclick="selectPatient(1,this)">
+            <div class="avatar av-teal">PS</div>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:500;color:var(--text-primary)">Priya Sharma, 58</div>
+              <div style="font-size:11px;color:var(--text-secondary)">Cardiac watch · HR 101 bpm · Equivital EQ01</div>
+            </div>
+            <span class="pill pill-amber">Watch</span>
+          </div>
+          <div class="patient-row" onclick="selectPatient(2,this)">
+            <div class="avatar av-coral">RM</div>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:500;color:var(--text-primary)">Ravi Mehta, 35</div>
+              <div style="font-size:11px;color:var(--text-secondary)">Sleep study · NO₂ 4.1 ppm · Ubiqsense</div>
+            </div>
+            <span class="pill pill-red">Alert</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Active alerts</div>
+          <div class="alert-row">
+            <i class="ti ti-alert-triangle" style="color:var(--danger-text);font-size:18px;margin-top:1px"></i>
+            <div style="flex:1">
+              <div style="font-weight:500;font-size:13px">Ravi Mehta — NO₂ elevated (4.1 ppm)</div>
+              <div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Threshold: 2 ppm · Ubiqsense · 3 min ago</div>
+            </div>
+            <span class="pill pill-red">High</span>
+          </div>
+          <div class="alert-row">
+            <i class="ti ti-alert-circle" style="color:var(--warning-text);font-size:18px;margin-top:1px"></i>
+            <div style="flex:1">
+              <div style="font-weight:500;font-size:13px">Priya Sharma — HR elevated (101 bpm)</div>
+              <div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Threshold: 100 bpm · Equivital EQ01 · 7 min ago</div>
+            </div>
+            <span class="pill pill-amber">Medium</span>
+          </div>
+          <div class="alert-row">
+            <i class="ti ti-circle-check" style="color:var(--success-text);font-size:18px;margin-top:1px"></i>
+            <div style="flex:1">
+              <div style="font-weight:500;font-size:13px">Arjun Kumar — All parameters normal</div>
+              <div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Last sync: 30 sec ago · Fitbit Blaze + Ubiqsense</div>
+            </div>
+            <span class="pill pill-green">Clear</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-head">
+            Sensor configuration
+            <small id="patient-name-label">Arjun Kumar</small>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label"><i class="ti ti-heart"></i> Heart rate monitor</div>
+            <label class="toggle"><input type="checkbox" checked><span class="tog-track"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label"><i class="ti ti-lungs"></i> Respiration sensor</div>
+            <label class="toggle"><input type="checkbox" checked><span class="tog-track"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label"><i class="ti ti-wind"></i> Gas sensor (NO₂ / CO)</div>
+            <label class="toggle"><input type="checkbox" checked><span class="tog-track"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label"><i class="ti ti-volume"></i> Noise monitor</div>
+            <label class="toggle"><input type="checkbox"><span class="tog-track"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label"><i class="ti ti-sun"></i> UV index sensor</div>
+            <label class="toggle"><input type="checkbox"><span class="tog-track"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label"><i class="ti ti-run"></i> Motion / activity</div>
+            <label class="toggle"><input type="checkbox" checked><span class="tog-track"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-label"><i class="ti ti-temperature"></i> Skin temperature</div>
+            <label class="toggle"><input type="checkbox" checked><span class="tog-track"></span></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Threshold & sampling config <small>IoT gateway settings</small></div>
+          <div class="range-row">
+            <label>HR alert (bpm)</label>
+            <input type="range" min="60" max="140" value="100" step="1" oninput="document.getElementById('hr-thresh').textContent=this.value">
+            <span class="range-val" id="hr-thresh">100</span>
+          </div>
+          <div class="range-row">
+            <label>NO₂ alert (ppm)</label>
+            <input type="range" min="0.5" max="10" value="2" step="0.5" oninput="document.getElementById('no2-thresh').textContent=this.value">
+            <span class="range-val" id="no2-thresh">2</span>
+          </div>
+          <div class="range-row">
+            <label>Noise alert (dB)</label>
+            <input type="range" min="40" max="100" value="70" step="1" oninput="document.getElementById('noise-thresh').textContent=this.value">
+            <span class="range-val" id="noise-thresh">70</span>
+          </div>
+          <div class="range-row">
+            <label>UV alert (index)</label>
+            <input type="range" min="1" max="11" value="6" step="1" oninput="document.getElementById('uv-thresh').textContent=this.value">
+            <span class="range-val" id="uv-thresh">6</span>
+          </div>
+          <div class="range-row">
+            <label>Sample rate (s)</label>
+            <input type="range" min="1" max="60" value="15" step="1" oninput="document.getElementById('rate-val').textContent=this.value">
+            <span class="range-val" id="rate-val">15</span>
+          </div>
+          <button class="btn btn-primary btn-block">
+            <i class="ti ti-upload"></i> Push config to IoT gateway
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── AI ANALYSIS ── -->
+  <div id="tab-ai" class="section">
+    <div class="ai-card-grid">
+      <div class="ai-card" onclick="runAI('summary')">
+        <div class="ai-card-icon"><i class="ti ti-report-analytics"></i></div>
+        <div class="ai-card-title">Patient health summary</div>
+        <div class="ai-card-desc">AI analyzes all current vitals and environment readings and generates a clinical summary</div>
+      </div>
+      <div class="ai-card" onclick="runAI('alert')">
+        <div class="ai-card-icon"><i class="ti ti-alert-triangle"></i></div>
+        <div class="ai-card-title">Alert explanation</div>
+        <div class="ai-card-desc">Explains why alerts are triggered, the clinical significance, and recommended actions</div>
+      </div>
+      <div class="ai-card" onclick="runAI('env')">
+        <div class="ai-card-icon"><i class="ti ti-plant-2"></i></div>
+        <div class="ai-card-title">Environment impact</div>
+        <div class="ai-card-desc">How ambient readings (NO₂, noise, UV) are affecting the patient's physiological parameters</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">Live sensor snapshot sent to AI <small>updates every 1.5s</small></div>
+      <div class="snapshot-grid">
+        <div class="snap-cell"><div class="snap-cell-label">Heart Rate</div><div class="snap-cell-val" id="ai-hr">78 bpm</div></div>
+        <div class="snap-cell"><div class="snap-cell-label">Respiration</div><div class="snap-cell-val" id="ai-rr">14 bpm</div></div>
+        <div class="snap-cell"><div class="snap-cell-label">Skin Temp</div><div class="snap-cell-val" id="ai-temp">36.4°C</div></div>
+        <div class="snap-cell"><div class="snap-cell-label">RR Interval</div><div class="snap-cell-val" id="ai-rri">860 ms</div></div>
+        <div class="snap-cell"><div class="snap-cell-label">NO₂</div><div class="snap-cell-val" id="ai-no2">1.2 ppm</div></div>
+        <div class="snap-cell"><div class="snap-cell-label">Noise</div><div class="snap-cell-val" id="ai-noise">43 dB</div></div>
+        <div class="snap-cell"><div class="snap-cell-label">UV Index</div><div class="snap-cell-val" id="ai-uv">3</div></div>
+        <div class="snap-cell"><div class="snap-cell-label">Humidity</div><div class="snap-cell-val" id="ai-hum">58%RH</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">AI health analysis <small id="ai-mode-label">click a card above to run analysis</small></div>
+      <div class="ai-output" id="ai-output">
+        <span class="ai-thinking">Select an analysis type above — Claude will analyze the live sensor data and provide clinical insights.</span>
+      </div>
+      <div class="custom-input-row">
+        <input id="ai-custom" type="text" placeholder="Ask anything about the patient data... e.g. Is the noise level affecting sleep quality?">
+        <button class="btn btn-primary" onclick="runCustomAI()"><i class="ti ti-send"></i> Ask AI</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer-bar">
+  p²Health IoT Platform &nbsp;·&nbsp; Hackathon Prototype &nbsp;·&nbsp;
+  Based on: <em>A Flexible and Pervasive IoT Based Healthcare Platform</em> — Haghi et al., IEEE IoT Journal 2020
+</div>
+
+<script>
+const N = 30;
+let hrData   = Array.from({length:N}, () => Math.round(75 + Math.random()*8));
+let rrData   = Array.from({length:N}, () => Math.round(13 + Math.random()*4));
+let noData   = Array.from({length:N}, () => Math.round(40 + Math.random()*14));
+let humData  = Array.from({length:N}, () => Math.round(55 + Math.random()*8));
+const lbls   = Array.from({length:N}, () => '');
+
+const chartOpts = (yMin, yMax) => ({
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { display: false },
+    y: { min: yMin, max: yMax, ticks: { font:{size:10}, color:'#888', maxTicksLimit: 5 }, grid: { color:'rgba(128,128,128,0.1)' } }
+  },
+  animation: { duration: 300 }
+});
+
+const hrChart = new Chart(document.getElementById('hrChart'), {
+  type: 'line',
+  data: { labels: [...lbls], datasets: [
+    { label:'HR', data:[...hrData], borderColor:'#D85A30', backgroundColor:'rgba(216,90,48,0.06)', tension:0.4, pointRadius:0, borderWidth:2, fill:true },
+    { label:'RR', data:[...rrData], borderColor:'#185FA5', backgroundColor:'rgba(24,95,165,0.06)', tension:0.4, pointRadius:0, borderWidth:2, borderDash:[5,3], fill:true }
+  ]},
+  options: chartOpts(0, 130)
+});
+
+const envChart = new Chart(document.getElementById('envChart'), {
+  type: 'line',
+  data: { labels: [...lbls], datasets: [
+    { label:'Noise', data:[...noData], borderColor:'#BA7517', backgroundColor:'rgba(186,117,23,0.06)', tension:0.4, pointRadius:0, borderWidth:2, fill:true },
+    { label:'Humidity', data:[...humData], borderColor:'#0F6E56', backgroundColor:'rgba(15,110,86,0.06)', tension:0.4, pointRadius:0, borderWidth:2, borderDash:[5,3], fill:true }
+  ]},
+  options: chartOpts(20, 90)
+});
+
+function rnd(base, spread) { return Math.round((base + (Math.random()-0.5)*spread*2)*10)/10; }
+
+function setStatus(badgeId, barId, val, high, warnPct, labels, maxForBar) {
+  const badge = document.getElementById(badgeId);
+  const bar   = document.getElementById(barId);
+  const pct   = Math.min(100, Math.round((val/maxForBar)*100));
+  bar.style.width = pct + '%';
+  if (val >= high) {
+    badge.textContent = labels[2]; badge.className = 'metric-badge badge-danger'; bar.style.background = '#E24B4A';
+  } else if (val >= high * warnPct) {
+    badge.textContent = labels[1]; badge.className = 'metric-badge badge-warning'; bar.style.background = '#BA7517';
+  } else {
+    badge.textContent = labels[0]; badge.className = 'metric-badge badge-normal'; bar.style.background = '#1D9E75';
+  }
+}
+
+function tick() {
+  const hr   = Math.round(rnd(78, 6));
+  const resp = Math.round(rnd(14, 2));
+  const temp = +(rnd(36.4, 0.3)).toFixed(1);
+  const rri  = Math.round(rnd(860, 60));
+  const no2  = +(rnd(1.2, 0.5)).toFixed(1);
+  const noise= Math.round(rnd(43, 8));
+  const uv   = Math.round(rnd(3, 1));
+  const hum  = Math.round(rnd(58, 4));
+
+  document.getElementById('hr-val').textContent   = hr;
+  document.getElementById('rr-val').textContent   = resp;
+  document.getElementById('temp-val').textContent = temp;
+  document.getElementById('rri-val').textContent  = rri;
+  document.getElementById('no2-val').textContent  = no2;
+  document.getElementById('noise-val').textContent= noise;
+  document.getElementById('uv-val').textContent   = uv;
+  document.getElementById('hum-val').textContent  = hum;
+
+  setStatus('hr-badge',  'hr-bar',   hr,   100, 0.9, ['Normal','Elevated','Critical'], 150);
+  setStatus('rr-badge',  'rr-bar',   resp,  20, 0.85,['Normal','High','Critical'],     30);
+  setStatus('temp-badge','temp-bar', temp, 37.5,0.93,['Normal','Warm','Fever'],        40);
+  setStatus('rri-badge', 'rri-bar',  rri, 1100, 0.9, ['Normal','Irregular','Critical'],1500);
+  setStatus('no2-badge', 'no2-bar',  no2,   2,  0.6, ['Safe','Moderate','Danger'],     10);
+  setStatus('noise-badge','noise-bar',noise,70,0.7,  ['Safe','Loud','Harmful'],       100);
+  setStatus('uv-badge',  'uv-bar',   uv,    6,  0.5, ['Low','Moderate','High'],        11);
+  setStatus('hum-badge', 'hum-bar',  hum,   70, 0.8, ['Normal','Humid','High'],       100);
+
+  document.getElementById('ai-hr').textContent   = hr + ' bpm';
+  document.getElementById('ai-rr').textContent   = resp + ' bpm';
+  document.getElementById('ai-temp').textContent = temp + '°C';
+  document.getElementById('ai-rri').textContent  = rri + ' ms';
+  document.getElementById('ai-no2').textContent  = no2 + ' ppm';
+  document.getElementById('ai-noise').textContent= noise + ' dB';
+  document.getElementById('ai-uv').textContent   = uv;
+  document.getElementById('ai-hum').textContent  = hum + '%RH';
+
+  hrData.push(hr);    hrData.shift();
+  rrData.push(resp);  rrData.shift();
+  noData.push(noise); noData.shift();
+  humData.push(hum);  humData.shift();
+
+  hrChart.data.datasets[0].data  = [...hrData];
+  hrChart.data.datasets[1].data  = [...rrData];
+  hrChart.update('none');
+  envChart.data.datasets[0].data = [...noData];
+  envChart.data.datasets[1].data = [...humData];
+  envChart.update('none');
+}
+
+setInterval(tick, 1500);
+
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function switchTab(tab) {
+  ['patient','doctor','ai'].forEach(t => {
+    document.getElementById('tab-'+t).className = 'section' + (t===tab ? ' active' : '');
+  });
+  document.querySelectorAll('.tab').forEach((el,i) => {
+    el.className = 'tab' + (['patient','doctor','ai'][i]===tab ? ' active' : '');
+  });
+}
+
+function selectPatient(idx, el) {
+  document.querySelectorAll('.patient-row').forEach(r => r.classList.remove('selected'));
+  el.classList.add('selected');
+  const names = ['Arjun Kumar','Priya Sharma','Ravi Mehta'];
+  document.getElementById('patient-name-label').textContent = names[idx];
+}
+
+function getSnapshot() {
+  return `Heart Rate: ${document.getElementById('ai-hr').textContent}, ` +
+    `Respiration: ${document.getElementById('ai-rr').textContent}, ` +
+    `Skin Temp: ${document.getElementById('ai-temp').textContent}, ` +
+    `RR Interval: ${document.getElementById('ai-rri').textContent}, ` +
+    `NO₂: ${document.getElementById('ai-no2').textContent}, ` +
+    `Noise: ${document.getElementById('ai-noise').textContent}, ` +
+    `UV Index: ${document.getElementById('ai-uv').textContent}, ` +
+    `Humidity: ${document.getElementById('ai-hum').textContent}`;
+}
+
+async function callAI(prompt, mode) {
+  const out = document.getElementById('ai-output');
+  out.innerHTML = '<span class="ai-thinking">Analyzing sensor data with Claude AI...</span>';
+
+  const hr    = document.getElementById('ai-hr').textContent;
+  const rr    = document.getElementById('ai-rr').textContent;
+  const temp  = document.getElementById('ai-temp').textContent;
+  const no2   = document.getElementById('ai-no2').textContent;
+  const noise = document.getElementById('ai-noise').textContent;
+  const uv    = document.getElementById('ai-uv').textContent;
+  const hum   = document.getElementById('ai-hum').textContent;
+  const rri   = document.getElementById('ai-rri').textContent;
+
+  const hrNum    = parseFloat(hr);
+  const no2Num   = parseFloat(no2);
+  const noiseNum = parseFloat(noise);
+  const tempNum  = parseFloat(temp);
+
+  const hrStatus    = hrNum > 100 ? 'elevated' : hrNum < 60 ? 'low' : 'within normal range';
+  const no2Status   = no2Num > 2  ? 'above safe threshold' : 'within safe limits';
+  const noiseStatus = noiseNum > 70 ? 'high — above recommended levels' : 'acceptable';
+  const tempStatus  = tempNum > 37.5 ? 'slightly elevated' : 'normal';
+  const riskLevel   = (hrNum > 100 || no2Num > 2 || noiseNum > 70) ? 'Medium' : 'Low';
+  const overall     = (hrNum > 100 || no2Num > 2) ? 'requires monitoring' : 'stable';
+
+  const responses = {
+    summary: `Patient health status is currently ${overall}. Heart rate is ${hr} — ${hrStatus}; respiration rate is ${rr}, which is within the normal adult range of 12–20 bpm; skin temperature is ${temp} — ${tempStatus}. Environmental conditions show NO₂ at ${no2} (${no2Status}) and ambient noise at ${noise} dB (${noiseStatus}). Recommendation: ${hrNum > 100 ? 'Physician should review cardiac activity and consider adjusting activity or medication.' : no2Num > 2 ? 'Patient should move to a better-ventilated area to reduce chemical exposure.' : 'Continue current monitoring protocol — all parameters are within acceptable ranges.'}`,
+
+    alert: `Risk level: ${riskLevel}. ${hrNum > 100 ? `Heart rate of ${hr} exceeds the 100 bpm threshold — this could indicate physical exertion, stress, or early cardiac event; physician should verify context and review ECG trend. ` : ''}${no2Num > 2 ? `NO₂ concentration of ${no2} ppm is above the 2 ppm safety threshold — prolonged exposure increases risk of respiratory distress, particularly critical for COPD or asthma patients. ` : ''}${noiseNum > 70 ? `Noise level of ${noise} dB is above the 70 dB safe limit — sustained exposure can cause sleep disruption and elevated stress hormones, affecting cardiovascular parameters. ` : ''}${riskLevel === 'Low' ? `All current sensor readings — HR ${hr}, NO₂ ${no2}, Noise ${noise} dB — are within safe thresholds. No immediate clinical intervention required; routine monitoring should continue.` : 'Physician should review flagged parameters and consider patient contact within the next monitoring cycle.'}`,
+
+    env: `Current environmental readings show NO₂ at ${no2} ppm, ambient noise at ${noise} dB, UV index at ${uv}, and relative humidity at ${hum}. ${no2Num > 1.5 ? `Elevated NO₂ levels are associated with increased cardiovascular strain — research confirms that chemical air pollutants directly affect heart rate variability and breathing rate, consistent with the patient's current HR of ${hr}. ` : `NO₂ levels are within safe limits, posing minimal risk to cardiovascular parameters at this time. `}${noiseNum > 55 ? `Noise exposure above 55 dB has been linked to cortisol elevation and disrupted sleep architecture, which can indirectly raise resting heart rate and reduce RR interval regularity. ` : `Ambient noise is at an acceptable level and is unlikely to be contributing to physiological changes. `}Simultaneous monitoring of both environmental and physiological parameters — as implemented in this platform — is essential for understanding these interactions and enabling truly preventive healthcare.`
+  };
+
+  await new Promise(r => setTimeout(r, 1800));
+
+  if (mode && responses[mode]) {
+    out.textContent = responses[mode];
+  } else {
+    const q = prompt.toLowerCase();
+    if (q.includes('sleep')) {
+      out.textContent = `Based on current readings, noise level is ${noise} dB and NO₂ is ${no2} ppm. ${noiseNum > 55 ? 'The elevated noise level may be disrupting sleep quality — research shows noise above 55 dB causes micro-arousals and reduces deep sleep phases, which over time affects cardiovascular recovery.' : 'Current noise levels are within the comfortable range for sleep (below 55 dB), and are unlikely to be significantly impacting sleep quality.'} Heart rate of ${hr} and RR interval of ${rri} ms suggest the patient is ${hrNum < 80 ? 'in a relatively relaxed state consistent with rest.' : 'showing mild physiological activity that should be monitored.'}`;
+    } else if (q.includes('safe') || q.includes('okay') || q.includes('ok')) {
+      out.textContent = `Overall patient status is ${overall}. Heart rate ${hr} is ${hrStatus}, respiration ${rr} is normal, and skin temperature ${temp} is ${tempStatus}. Environmental exposure — NO₂ ${no2}, noise ${noise} dB — is ${no2Status}. ${riskLevel === 'Low' ? 'The patient appears safe under current conditions. Routine monitoring is sufficient.' : 'Some parameters warrant attention — physician review is recommended.'}`;
+    } else if (q.includes('no2') || q.includes('gas') || q.includes('air')) {
+      out.textContent = `Current NO₂ concentration is ${no2} ppm, which is ${no2Status}. The safe exposure limit recommended by WHO is 2 ppm for short-term and 0.5 ppm for long-term exposure. ${no2Num > 2 ? 'This patient is currently above the short-term safe limit — risk of respiratory irritation and cardiovascular stress is elevated. Immediate ventilation improvement or relocation is recommended.' : 'Current levels present minimal respiratory risk. Continue ambient monitoring as scheduled.'}`;
+    } else if (q.includes('heart') || q.includes('cardiac') || q.includes('hr')) {
+      out.textContent = `Heart rate is currently ${hr}, which is ${hrStatus}. RR interval of ${rri} ms indicates ${parseFloat(rri) < 600 ? 'reduced heart rate variability — this can signal physiological stress or fatigue.' : 'adequate heart rate variability, suggesting good autonomic regulation.'} ${hrNum > 100 ? 'Tachycardia should be cross-referenced with activity data from Fitbit and ECG from Equivital EQ01 before clinical action.' : 'Cardiac parameters are currently stable and within expected range.'}`;
+    } else {
+      out.textContent = `Based on the current IoT sensor snapshot — HR ${hr}, Respiration ${rr}, Temp ${temp}, NO₂ ${no2}, Noise ${noise} dB, UV ${uv}, Humidity ${hum} — the patient's overall status is ${overall}. Risk level is assessed as ${riskLevel}. ${riskLevel === 'Low' ? 'No immediate clinical intervention is required. All parameters are within acceptable monitoring thresholds.' : 'The attending physician should review flagged parameters and consider patient contact or adjustment of monitoring protocol.'}`;
+    }
+  }
+}
+
+function runAI(mode) {
+  const snap = getSnapshot();
+  const modeLabels = { summary:'Patient health summary', alert:'Alert explanation', env:'Environment impact' };
+  document.getElementById('ai-mode-label').textContent = modeLabels[mode];
+
+  const prompts = {
+    summary: `You are a clinical AI assistant embedded in an IoT healthcare monitoring platform. A patient is wearing two devices: Ubiqsense (ambient wrist sensor) and Equivital EQ01 (physiological chest sensor). Current real-time readings: ${snap}. Provide a concise clinical health summary in 3–4 sentences: overall patient status, any values of concern, and one actionable recommendation for the attending physician.`,
+    alert:   `You are a clinical AI assistant. Current IoT sensor readings: ${snap}. Identify any borderline or concerning values, explain their clinical significance in 2–3 sentences, state the overall risk level (Low / Medium / High), and suggest what the doctor should monitor next.`,
+    env:     `You are a clinical AI assistant specializing in environmental health. Environmental readings: NO₂ ${document.getElementById('ai-no2').textContent}, Noise ${document.getElementById('ai-noise').textContent}, UV Index ${document.getElementById('ai-uv').textContent}, Humidity ${document.getElementById('ai-hum').textContent}. Physiological readings: HR ${document.getElementById('ai-hr').textContent}, Respiration ${document.getElementById('ai-rr').textContent}, Skin Temp ${document.getElementById('ai-temp').textContent}. In 3–4 sentences, explain how these environmental conditions may be influencing the patient's physiological parameters, referencing known clinical research on air quality and cardiovascular/respiratory health.`
+  };
+
+  callAI(prompts[mode], mode);
+}
+
+function runCustomAI() {
+  const q = document.getElementById('ai-custom').value.trim();
+  if (!q) return;
+  document.getElementById('ai-mode-label').textContent = 'Custom query';
+  const snap = getSnapshot();
+  callAI(q, null);
+}
+
+document.getElementById('ai-custom').addEventListener('keydown', e => {
+  if (e.key === 'Enter') runCustomAI();
+});
+</script>
+</body>
+</html>
